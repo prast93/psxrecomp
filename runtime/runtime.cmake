@@ -1484,12 +1484,21 @@ function(psxrecomp_add_runtime_target target)
         set(mode_source ${PSXRECOMP_ROOT}/runtime/src/stub_interpreter.c)
     endif()
 
-    add_executable(${target}
-        ${PSXRECOMP_RUNTIME_SOURCES}
-        ${mode_source}
-        ${generated_sources}
-        ${PSXRT_EXTRAS_SOURCES}
-    )
+    if(ANDROID)
+        add_library(${target} SHARED
+            ${PSXRECOMP_RUNTIME_SOURCES}
+            ${mode_source}
+            ${generated_sources}
+            ${PSXRT_EXTRAS_SOURCES}
+        )
+    else()
+        add_executable(${target}
+            ${PSXRECOMP_RUNTIME_SOURCES}
+            ${mode_source}
+            ${generated_sources}
+            ${PSXRT_EXTRAS_SOURCES}
+        )
+    endif()
     target_link_libraries(${target} PRIVATE chdr-static)
     # audio_trace.c uses C11 atomics. Make the runtime's actual language
     # requirement explicit instead of relying on a parent project's global
@@ -1584,7 +1593,11 @@ function(psxrecomp_add_runtime_target target)
     else()
         set(_psxrt_overlay_flavor 0)
     endif()
-    set_target_properties(${target} PROPERTIES OUTPUT_NAME "${_psxrt_exe_name}")
+    if(ANDROID)
+        set_target_properties(${target} PROPERTIES OUTPUT_NAME "main")
+    else()
+        set_target_properties(${target} PROPERTIES OUTPUT_NAME "${_psxrt_exe_name}")
+    endif()
 
     # Publish the OVERLAY CODEGEN FLAVOR this target links with, for the same
     # reason the exe name is published just below: so nothing downstream has to
@@ -2144,7 +2157,13 @@ function(psxrecomp_add_runtime_target target)
         endif()
     else()
         if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "Android")
-            target_link_libraries(${target} PRIVATE /data/data/com.termux/files/usr/lib/libucontext.a)
+            find_library(PSX_UCONTEXT_LIBRARY
+                NAMES ucontext
+                HINTS "$ENV{PREFIX}/lib")
+            if(NOT PSX_UCONTEXT_LIBRARY)
+                message(FATAL_ERROR "Android requires libucontext for PSX fibers")
+            endif()
+            target_link_libraries(${target} PRIVATE "${PSX_UCONTEXT_LIBRARY}")
         endif()
         if(CMAKE_DL_LIBS)
             target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS})
