@@ -212,7 +212,7 @@ if(_psx_sdl_backend STREQUAL "SDL3")
         HINTS ${_PSX_SDL3_HINTS}
         PATH_SUFFIXES lib/cmake/SDL3)
     unset(_PSX_SDL3_HINTS)
-    if(TARGET SDL3::SDL3)
+    if(TARGET SDL3::SDL3 AND NOT ANDROID)
         # Trust it only if the compiler can actually read its headers. A host
         # SDL3 under /usr/include satisfies find_package and then fails every
         # translation unit that includes psx_sdl.h.
