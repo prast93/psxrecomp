@@ -34,6 +34,76 @@ psx_fiber_t psx_fiber_create(size_t stack_size, psx_fiber_entry entry, void* arg
 void psx_fiber_switch(psx_fiber_t target) { SwitchToFiber((LPVOID)target); }
 void psx_fiber_destroy(psx_fiber_t fiber) { if (fiber) DeleteFiber((LPVOID)fiber); }
 
+#elif defined(__ANDROID__)
+
+#include <libucontext/libucontext.h>
+#include <stdlib.h>
+#include <stdint.h>
+#define SIGSTKSZ 16384
+
+typedef struct psx_fiber_impl {
+    libucontext_ucontext_t ctx;
+    void* stack;
+    psx_fiber_entry entry;
+    void* arg;
+} psx_fiber_impl;
+
+static psx_fiber_impl* s_current = NULL;
+
+static void psx_fiber_trampoline(unsigned int hi, unsigned int lo)
+{
+    uintptr_t p = ((uintptr_t)hi << 32) | (uintptr_t)lo;
+    psx_fiber_impl* f = (psx_fiber_impl*)p;
+    f->entry(f->arg);
+    abort();
+}
+
+psx_fiber_t psx_fiber_convert_thread(void)
+{
+    if (!s_current) {
+        s_current = (psx_fiber_impl*)calloc(1, sizeof(*s_current));
+    }
+    return (psx_fiber_t)s_current;
+}
+
+psx_fiber_t psx_fiber_current(void) { return (psx_fiber_t)s_current; }
+
+psx_fiber_t psx_fiber_create(size_t stack_size, psx_fiber_entry entry, void* arg)
+{
+    if (stack_size < SIGSTKSZ) stack_size = SIGSTKSZ;
+    psx_fiber_impl* f = (psx_fiber_impl*)calloc(1, sizeof(*f));
+    if (!f) return NULL;
+    f->stack = malloc(stack_size);
+    if (!f->stack) { free(f); return NULL; }
+    f->entry = entry;
+    f->arg = arg;
+    if (libucontext_getcontext(&f->ctx) != 0) { free(f->stack); free(f); return NULL; }
+    f->ctx.uc_stack.ss_sp = f->stack;
+    f->ctx.uc_stack.ss_size = stack_size;
+    f->ctx.uc_link = NULL;
+    uintptr_t v = (uintptr_t)f;
+    libucontext_makecontext(&f->ctx, (void (*)())psx_fiber_trampoline, 2,
+        (unsigned int)(v >> 32), (unsigned int)(v & 0xffffffffu));
+    return (psx_fiber_t)f;
+}
+
+void psx_fiber_switch(psx_fiber_t target)
+{
+    psx_fiber_impl* to = (psx_fiber_impl*)target;
+    psx_fiber_impl* from = s_current;
+    if (!to || !from || to == from) return;
+    s_current = to;
+    libucontext_swapcontext(&from->ctx, &to->ctx);
+}
+
+void psx_fiber_destroy(psx_fiber_t fiber)
+{
+    psx_fiber_impl* f = (psx_fiber_impl*)fiber;
+    if (!f) return;
+    free(f->stack);
+    free(f);
+}
+
 #else /* POSIX: ucontext */
 
 #ifndef _XOPEN_SOURCE
@@ -47,7 +117,6 @@ void psx_fiber_destroy(psx_fiber_t fiber) { if (fiber) DeleteFiber((LPVOID)fiber
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <signal.h>    /* SIGSTKSZ — minimum fiber stack floor */
 
 /* glibc >= 2.34 no longer exposes SIGSTKSZ as a compile-time constant under
  * _XOPEN_SOURCE; provide a portable fallback (used only as a stack floor). */
