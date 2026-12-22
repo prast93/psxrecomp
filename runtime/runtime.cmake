@@ -2164,6 +2164,10 @@ function(psxrecomp_add_runtime_target target)
                 message(FATAL_ERROR "Android requires libucontext for PSX fibers")
             endif()
             target_link_libraries(${target} PRIVATE "${PSX_UCONTEXT_LIBRARY}")
+            target_include_directories(${target} PRIVATE
+                "$ENV{GITHUB_WORKSPACE}/.deps/libucontext-out/usr/include"
+                "$ENV{PREFIX}/include")
+
         endif()
         if(CMAKE_DL_LIBS)
             target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS})
