@@ -2159,7 +2159,7 @@ function(psxrecomp_add_runtime_target target)
         if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "Android")
             find_library(PSX_UCONTEXT_LIBRARY
                 NAMES ucontext
-                HINTS "$ENV{PREFIX}/lib")
+                HINTS "$ENV{PREFIX}/lib" "$ENV{GITHUB_WORKSPACE}/.deps/libucontext-out/usr/lib")
             if(NOT PSX_UCONTEXT_LIBRARY)
                 message(FATAL_ERROR "Android requires libucontext for PSX fibers")
             endif()
