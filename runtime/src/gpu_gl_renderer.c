@@ -1031,7 +1031,9 @@ static void pres_record(int path, int dx, int dy, int w, int h,
      * we pass in are already bottom-origin GL window coords). */
     uint8_t px[3] = { 0, 0, 0 };
     if (probe_pixels && lw > 0 && lh > 0) {
+#if !defined(__ANDROID__)
         glReadBuffer(GL_BACK);
+#endif
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(lx + lw / 2, ly + lh / 2, 1, 1, GL_RGB, GL_UNSIGNED_BYTE, px);
         glPixelStorei(GL_PACK_ALIGNMENT, 4);
@@ -6449,6 +6451,10 @@ void gl_renderer_pass_dump_arm(const char *dir, int generations) {
     s_pdump_left = generations;
 }
 static void pass_dump_generation(int gi) {
+#if defined(__ANDROID__)
+    (void)gi;
+    return;
+#else
     PassGen *g = &s_pgen[gi];
     size_t n = (size_t)g->tex_w * (size_t)g->tex_h * 3u;
     uint8_t *rgb = (uint8_t *)malloc(n);
@@ -6469,6 +6475,7 @@ static void pass_dump_generation(int gi) {
     free(rgb);
     s_pdump_gen++;
     s_pdump_left--;
+#endif
 }
 
 static void pass_apply_promotion(void) {
