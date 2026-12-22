@@ -1491,6 +1491,9 @@ function(psxrecomp_add_runtime_target target)
             ${generated_sources}
             ${PSXRT_EXTRAS_SOURCES}
         )
+        target_link_options(${target} PRIVATE
+            "-Wl,-Map,${CMAKE_BINARY_DIR}/libmain.map"
+        )
     else()
         add_executable(${target}
             ${PSXRECOMP_RUNTIME_SOURCES}
